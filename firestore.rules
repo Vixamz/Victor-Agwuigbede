@@ -1,0 +1,87 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: bookings
+    // Fields:
+    //   - clientName: string (required)
+    //   - clientEmail: string (required, email format)
+    //   - clientPhone: string
+    //   - address: string (required)
+    //   - serviceType: string (required, enum)
+    //   - date: string (required, ISO date)
+    //   - timeSlot: string (required)
+    //   - status: string (required, enum)
+    //   - price: number (required)
+    //   - isUrgent: bool
+    //   - createdAt: timestamp (required)
+    //   - notes: string
+    //
+    // Collection: staff
+    // Fields:
+    //   - name: string (required)
+    //   - email: string (required, email format)
+    //   - role: string (required, admin/cleaner)
+    //   - availability: map
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "vixamz@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidBooking(data) {
+      return data.keys().hasAll(['clientName', 'clientEmail', 'address', 'serviceType', 'date', 'timeSlot', 'status', 'price', 'createdAt']) &&
+             data.clientName is string && data.clientName.size() > 0 && data.clientName.size() < 100 &&
+             isValidEmail(data.clientEmail) &&
+             data.address is string && data.address.size() > 0 && data.address.size() < 200 &&
+             data.serviceType in ['Basic', 'Deep', 'Move-in/out', 'Office'] &&
+             data.status in ['pending', 'confirmed', 'completed', 'cancelled'] &&
+             data.price is number && data.price >= 0;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /bookings/{bookingId} {
+      // Clients can create bookings without auth (public booking)
+      // but only if data is valid
+      allow create: if isValidBooking(request.resource.data);
+      
+      // Admins can read/update all bookings
+      allow read, update, delete: if isAdmin();
+      
+      // Clients can read their own bookings if they are logged in and email matches
+      allow read: if isAuthenticated() && request.auth.token.email == resource.data.clientEmail;
+    }
+
+    match /staff/{staffId} {
+      // Only admins can manage staff
+      allow read, write: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      allow read: if isAdmin();
+    }
+  }
+}

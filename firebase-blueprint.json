@@ -1,0 +1,47 @@
+{
+  "entities": {
+    "Booking": {
+      "title": "Booking",
+      "description": "A cleaning service booking record",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string" },
+        "clientName": { "type": "string" },
+        "clientEmail": { "type": "string", "format": "email" },
+        "clientPhone": { "type": "string" },
+        "address": { "type": "string" },
+        "serviceType": { "type": "string", "enum": ["Basic", "Deep", "Move-in/out", "Office"] },
+        "date": { "type": "string", "format": "date" },
+        "timeSlot": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "completed", "cancelled"] },
+        "price": { "type": "number" },
+        "isUrgent": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "notes": { "type": "string" }
+      },
+      "required": ["clientName", "clientEmail", "address", "serviceType", "date", "timeSlot", "status", "price", "createdAt"]
+    },
+    "Staff": {
+      "title": "Staff",
+      "description": "Cleaning service staff member",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["cleaner", "admin"] },
+        "availability": { "type": "object" }
+      },
+      "required": ["name", "email", "role"]
+    }
+  },
+  "firestore": {
+    "/bookings/{bookingId}": {
+      "schema": "Booking",
+      "description": "Collection of all service bookings"
+    },
+    "/staff/{staffId}": {
+      "schema": "Staff",
+      "description": "Collection of staff members and their schedules"
+    }
+  }
+}
